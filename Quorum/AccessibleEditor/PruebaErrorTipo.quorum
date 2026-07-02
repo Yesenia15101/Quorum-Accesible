@@ -1,0 +1,17 @@
+class EjemploCorrecto
+    action Main
+        integer edad = 20
+        text nombre = 5
+
+        output "Inicio del programa"
+        output nombre
+
+        if edad >18
+            output "Mayor de edad"
+        end
+
+        repeat 3 times
+            output "Repeticion"
+        end
+    end
+end

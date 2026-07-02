@@ -1,0 +1,15 @@
+class AccessibleLongSyntaxErrors
+    action Main
+        integer edad = 20
+        text nombre = "Ana"
+
+        output "Inicio del programa"
+
+        if edad > 18
+            output "Mayor de edad"
+
+        repeat 3 times
+            output nombre
+        end
+    end
+end

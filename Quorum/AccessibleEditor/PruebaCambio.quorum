@@ -1,0 +1,5 @@
+class PruebaCambio
+    action Main
+        output "version corregida"
+    end
+end

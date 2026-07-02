@@ -1,0 +1,175 @@
+package Libraries.Language.Compile.Accessibility
+
+use Libraries.Language.Compile.QuorumSourceListener
+use Libraries.Language.Compile.Context.all
+
+class AccessibleSyntaxTreePrinter is QuorumSourceListener
+    text result = ""
+    integer indent = 0
+
+    action GetTree returns text
+        return result
+    end
+
+    private action AddNode(text name)
+        text line = ""
+        integer i = 0
+        repeat while i < indent
+            line = line + "  "
+            i = i + 1
+        end
+
+        text EOL = ""
+        EOL = EOL:GetCarriageReturn() + EOL:GetLineFeed()
+        result = result + line + name + EOL
+    end
+
+    private action EnterNode(text name)
+        AddNode(name)
+        indent = indent + 1
+    end
+
+    private action ExitNode
+        indent = indent - 1
+        if indent < 0
+            indent = 0
+        end
+    end
+
+    action EnterDocumentation(DocumentationContext context) EnterNode("DocumentationContext") end
+    action ExitDocumentation(DocumentationContext context) ExitNode() end
+    action EnterNoActionsNoClass(NoActionsNoClassContext context) EnterNode("NoActionsNoClassContext") end
+    action ExitNoActionsNoClass(NoActionsNoClassContext context) ExitNode() end
+    action EnterActionsNoClass(ActionsNoClassContext context) EnterNode("ActionsNoClassContext") end
+    action ExitActionsNoClass(ActionsNoClassContext context) ExitNode() end
+    action EnterNumber(NumberContext context) EnterNode("NumberContext") end
+    action ExitNumber(NumberContext context) ExitNode() end
+    action EnterParenthesisExpression(ParenthesisContext context) EnterNode("ParenthesisContext") end
+    action ExitParenthesisExpression(ParenthesisContext context) ExitNode() end
+    action EnterCast(CastContext context) EnterNode("CastContext") end
+    action ExitCast(CastContext context) ExitNode() end
+    action EnterSayStatement(SayContext context) EnterNode("SayContext") end
+    action ExitSayStatement(SayContext context) ExitNode() end
+    action EnterCheckStatement(CheckContext context) EnterNode("CheckContext") end
+    action ExitCheckStatement(CheckContext context) ExitNode() end
+    action EnterParentFieldAccess(ParentFieldAccessContext context) EnterNode("ParentFieldAccessContext") end
+    action ExitParentFieldAccess(ParentFieldAccessContext context) ExitNode() end
+    action EnterFullClassDeclaration(FullClassDeclarationContext ctx) EnterNode("FullClassDeclarationContext") end
+    action ExitFullClassDeclaration(FullClassDeclarationContext ctx) ExitNode() end
+    action EnterNoClassDeclaration(NoClassDeclarationContext ctx) EnterNode("NoClassDeclarationContext") end
+    action ExitNoClassDeclaration(NoClassDeclarationContext ctx) ExitNode() end
+    action EnterFormalParameter(FormalParameterContext context) EnterNode("FormalParameterContext") end
+    action ExitFormalParameter(FormalParameterContext context) ExitNode() end
+    action EnterStatement(StatementContext context) EnterNode("StatementContext") end
+    action ExitStatement(StatementContext context) ExitNode() end
+    action EnterMe(MeContext context) EnterNode("MeContext") end
+    action ExitMe(MeContext context) ExitNode() end
+    action EnterActionExpressionList(ActionExpressionListContext context) EnterNode("ActionExpressionListContext") end
+    action ExitActionExpressionList(ActionExpressionListContext context) ExitNode() end
+    action EnterStart(StartContext context) EnterNode("StartContext") end
+    action ExitStart(StartContext context) ExitNode() end
+    action EnterText(TextContext context) EnterNode("TextContext") end
+    action ExitText(TextContext context) ExitNode() end
+    action EnterOr(AndOrContext context) EnterNode("OrContext") end
+    action ExitOr(AndOrContext context) ExitNode() end
+    action EnterOutputStatement(OutputContext context) EnterNode("OutputContext") end
+    action ExitOutputStatement(OutputContext context) ExitNode() end
+    action EnterSystemAction(ActionContext context) EnterNode("SystemActionContext") end
+    action ExitSystemAction(ActionContext context) ExitNode() end
+    action EnterConstructor(ConstructorContext context) EnterNode("ConstructorContext") end
+    action ExitConstructor(ConstructorContext context) ExitNode() end
+    action EnterBlueprintAction(ActionContext context) EnterNode("BlueprintActionContext") end
+    action ExitBlueprintAction(ActionContext context) ExitNode() end
+    action EnterActionHeader(ActionContext context) EnterNode("ActionHeaderContext") end
+    action ExitActionHeader(ActionContext context) ExitNode() end
+    action EnterAction(ActionContext context) EnterNode("ActionContext") end
+    action ExitAction(ActionContext context) ExitNode() end
+    action EnterGenericStatement(GenericContext context) EnterNode("GenericContext") end
+    action ExitGenericStatement(GenericContext context) ExitNode() end
+    action EnterAnd(AndOrContext context) EnterNode("AndContext") end
+    action ExitAnd(AndOrContext context) ExitNode() end
+    action EnterUndefined(UndefinedContext context) EnterNode("UndefinedContext") end
+    action ExitUndefined(UndefinedContext context) ExitNode() end
+    action EnterIs(IsContext context) EnterNode("IsContext") end
+    action ExitIs(IsContext context) ExitNode() end
+    action EnterIfStatement(IfContext context) EnterNode("IfContext") end
+    action ExitIfStatement(IfContext context) ExitNode() end
+    action EnterElseIfStatement(IfContext context) EnterNode("ElseIfContext") end
+    action ExitElseIfStatement(IfContext context) ExitNode() end
+    action EnterElseStatement(IfContext context) EnterNode("ElseContext") end
+    action ExitElseStatement(IfContext context) ExitNode() end
+    action EnterAccessModifier(AccessModifierContext context) EnterNode("AccessModifierContext") end
+    action ExitAccessModifier(AccessModifierContext context) ExitNode() end
+    action EnterBlock(BlockContext context) EnterNode("BlockContext") end
+    action ExitBlock(BlockContext context) ExitNode() end
+    action EnterClassStatements(ClassStatementsContext context) EnterNode("ClassStatementsContext") end
+    action ExitClassStatements(ClassStatementsContext context) ExitNode() end
+    action EnterQualifiedName(QualifiedNameContext context) EnterNode("QualifiedNameContext") end
+    action ExitQualifiedName(QualifiedNameContext context) ExitNode() end
+    action EnterLoopStatement(LoopContext context) EnterNode("LoopContext") end
+    action ExitLoopStatement(LoopContext context) ExitNode() end
+    action EnterAssignmentDeclaration(AssignmentDeclaractionContext context) EnterNode("AssignmentDeclarationContext") end
+    action ExitAssignmentDeclaration(AssignmentDeclaractionContext context) ExitNode() end
+    action EnterInheritStatements(InheritStatementsContext context) EnterNode("InheritStatementsContext") end
+    action ExitInheritStatements(InheritStatementsContext context) ExitNode() end
+    action EnterInheritStatement(InheritStatementContext context) EnterNode("InheritStatementContext") end
+    action ExitInheritStatement(InheritStatementContext context) ExitNode() end
+    action EnterDetectStatement(DetectStatementContext context) EnterNode("DetectContext") end
+    action ExitDetectStatement(DetectStatementContext context) ExitNode() end
+    action EnterAlwaysStatement(AlwaysStatementContext context) EnterNode("AlwaysContext") end
+    action ExitAlwaysStatement(AlwaysStatementContext context) ExitNode() end
+    action EnterAddition(AdditionContext addition) EnterNode("AdditionContext") end
+    action ExitAddition(AdditionContext addition) ExitNode() end
+    action EnterReturnStatement(ReturnContext context) EnterNode("ReturnContext") end
+    action ExitReturnStatement(ReturnContext context) ExitNode() end
+    action EnterInput(InputContext context) EnterNode("InputContext") end
+    action ExitInput(InputContext context) ExitNode() end
+    action EnterInputNoParameters(InputContext context) EnterNode("InputNoParametersContext") end
+    action ExitInputNoParameters(InputContext context) ExitNode() end
+    action EnterMultiplication(MultiplicationContext context) EnterNode("MultiplicationContext") end
+    action ExitMultiplication(MultiplicationContext context) ExitNode() end
+    action EnterMinus(UnaryMinusContext context) EnterNode("UnaryMinusContext") end
+    action ExitMinus(UnaryMinusContext context) ExitNode() end
+    action EnterBoolean(BooleanContext context) EnterNode("BooleanContext") end
+    action ExitBoolean(BooleanContext context) ExitNode() end
+    action EnterAlertStatement(AlertContext context) EnterNode("AlertContext") end
+    action ExitAlertStatement(AlertContext context) ExitNode() end
+    action EnterUse(UseContext context) EnterNode("UseContext") end
+    action ExitUse(UseContext context) ExitNode() end
+    action EnterNot(NotContext context) EnterNode("NotContext") end
+    action ExitNot(NotContext context) ExitNode() end
+    action EnterGenericDeclaration(GenericDeclarationContext context) EnterNode("GenericDeclarationContext") end
+    action ExitGenericDeclaration(GenericDeclarationContext context) ExitNode() end
+    action EnterClassType(ClassTypeContext context) EnterNode("ClassTypeContext") end
+    action ExitClassType(ClassTypeContext context) ExitNode() end
+    action EnterEquals(EqualsContext context) EnterNode("EqualsContext") end
+    action ExitEquals(EqualsContext context) ExitNode() end
+    action EnterInequality(InequalityContext context) EnterNode("InequalityContext") end
+    action ExitInequality(InequalityContext context) ExitNode() end
+    action EnterInteger(IntegerContext int) EnterNode("IntegerContext") end
+    action ExitInteger(IntegerContext int) ExitNode() end
+    action EnterPackageRule(PackageContext context) EnterNode("PackageContext") end
+    action ExitPackageRule(PackageContext context) ExitNode() end
+    action EnterNormalAssignment(NormalAssignmentContext context) EnterNode("NormalAssignmentContext") end
+    action ExitNormalAssignment(NormalAssignmentContext context) ExitNode() end
+    action EnterParentAssignment(ParentAssignmentContext context) EnterNode("ParentAssignmentContext") end
+    action ExitParentAssignment(ParentAssignmentContext context) ExitNode() end
+    action EnterObjectAssignment(ObjectAssignmentContext context) EnterNode("ObjectAssignmentContext") end
+    action ExitObjectAssignment(ObjectAssignmentContext context) ExitNode() end
+    action EnterNoTypeAssignment(NoTypeAssignmentContext context) EnterNode("NoTypeAssignmentContext") end
+    action ExitNoTypeAssignment(NoTypeAssignmentContext context) ExitNode() end
+    action EnterMeVariableAccess(MeVariableAccessContext context) EnterNode("MeVariableAccessContext") end
+    action ExitMeVariableAccess(MeVariableAccessContext context) ExitNode() end
+    action EnterVariableSoloFunctionCall(VariableFunctionCallContext context) EnterNode("VariableSoloFunctionCallContext") end
+    action ExitVariableSoloFunctionCall(VariableFunctionCallContext context) ExitNode() end
+    action EnterParentVariableSoloFunctionCall(ParentVariableFunctionCallContext context) EnterNode("ParentVariableSoloFunctionCallContext") end
+    action ExitParentVariableSoloFunctionCall(ParentVariableFunctionCallContext context) ExitNode() end
+    action EnterInitialParentActionCall(ActionCallContext ctx) EnterNode("InitialParentActionCallContext") end
+    action ExitInitialParentActionCall(ActionCallContext ctx) ExitNode() end
+    action EnterVariableFunctionCall(VariableFunctionCallContext context) EnterNode("VariableFunctionCallContext") end
+    action ExitVariableFunctionCall(VariableFunctionCallContext context) ExitNode() end
+    action EnterParentVariableFunctionCall(ParentVariableFunctionCallContext context) EnterNode("ParentVariableFunctionCallContext") end
+    action ExitParentVariableFunctionCall(ParentVariableFunctionCallContext context) ExitNode() end
+    action EnterActionCall(ActionCallContext ctx) EnterNode("ActionCallContext") end
+    action ExitActionCall(ActionCallContext ctx) ExitNode() end
+end

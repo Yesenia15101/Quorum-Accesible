@@ -1,0 +1,285 @@
+package Libraries.Language.Compile.Accessibility
+
+use Libraries.Containers.Array
+use Libraries.Language.Compile.CompilerError
+use Libraries.Language.Compile.CompilerErrorCodes
+use Libraries.Language.Compile.CompilerErrorManager
+use Libraries.Language.Compile.CompilerErrorType
+use Libraries.Language.Compile.Parsing.QuorumLexer
+use Libraries.Language.Compile.Parsing.QuorumLexerConstants
+use Libraries.Language.Compile.Parsing.Token
+use Libraries.System.File
+
+class AccessibleTokenDiagnostics
+    Array<text> keywords
+
+    on create
+        AddKeywords()
+    end
+
+    action AddKeywordSuggestions(
+        QuorumLexer lexer,
+        CompilerErrorManager errors,
+        File file
+    )
+        if lexer = undefined or errors = undefined
+            return now
+        end
+
+        QuorumLexerConstants constants
+        integer i = 0
+        repeat while i < lexer:GetSize()
+            Token token = lexer:GetToken(i)
+            if token not= undefined and token:category = constants:ID
+                text suggestion = GetKeywordSuggestion(token:value)
+                if suggestion not= ""
+                    AddSuggestionError(errors, file, token, suggestion)
+                end
+            end
+            i = i + 1
+        end
+    end
+
+    action HasLeadingClassSuggestion(QuorumLexer lexer) returns boolean
+        if lexer = undefined or lexer:GetSize() = 0
+            return false
+        end
+
+        QuorumLexerConstants constants
+        Token first = lexer:GetToken(0)
+        if first = undefined or first:category not= constants:ID
+            return false
+        end
+
+        return GetKeywordSuggestion(first:value) = constants:CLASS_TEXT
+    end
+
+    action GetFirstKeywordSuggestionIndex(QuorumLexer lexer) returns integer
+        if lexer = undefined
+            return -1
+        end
+
+        QuorumLexerConstants constants
+        integer i = 0
+        repeat while i < lexer:GetSize()
+            Token token = lexer:GetToken(i)
+            if token not= undefined and token:category = constants:ID
+                if GetKeywordSuggestion(token:value) not= ""
+                    return token:startIndex
+                end
+            end
+            i = i + 1
+        end
+        return -1
+    end
+
+    action AddMainActionSuggestion(
+        QuorumLexer lexer,
+        CompilerErrorManager errors,
+        File file
+    )
+        if lexer = undefined or errors = undefined
+            return now
+        end
+
+        QuorumLexerConstants constants
+        boolean hasMain = false
+        Token probableMain = undefined
+        integer i = 0
+        repeat while i < lexer:GetSize() - 1
+            Token token = lexer:GetToken(i)
+            Token next = lexer:GetToken(i + 1)
+            if token not= undefined and next not= undefined and token:category = constants:ACTION and next:category = constants:ID
+                if next:value = "Main"
+                    hasMain = true
+                elseif IsOneEditAway(next:value:ToLowerCase(), "main")
+                    probableMain = next
+                end
+            end
+            i = i + 1
+        end
+
+        if not hasMain and probableMain not= undefined
+            AddMainError(errors, file, probableMain)
+        end
+    end
+
+    action GetKeywordSuggestion(text value) returns text
+        if value = undefined or value = ""
+            return ""
+        end
+
+        text candidate = value:ToLowerCase()
+        integer i = 0
+        repeat while i < keywords:GetSize()
+            text keyword = keywords:Get(i)
+            if IsOneEditAway(candidate, keyword)
+                return keyword
+            end
+            i = i + 1
+        end
+        return ""
+    end
+
+    private action AddSuggestionError(
+        CompilerErrorManager errors,
+        File file,
+        Token token,
+        text suggestion
+    )
+        CompilerError error
+        CompilerErrorCodes codes
+        CompilerErrorType type
+        type:SetCurrentType(type:OTHER)
+
+        error:SetCode(codes:PARSER_STATEMENT_BAD)
+        error:SetCompilerErrorType(type)
+        error:SetFile(file)
+        error:SetLineNumber(token:startLine)
+        error:SetLineNumberEnd(token:endLine)
+        error:SetColumnNumber(token:startColumn)
+        error:SetColumnNumberEnd(token:endColumn)
+        error:SetIndex(token:startIndex)
+        error:SetIndexEnd(token:endIndex)
+        error:SetErrorMessage(
+            "La palabra '" + token:value + "' no es una palabra reservada de Quorum. Probablemente quisiste escribir '" + suggestion + "'."
+        )
+        errors:Add(error)
+    end
+
+    private action AddMainError(
+        CompilerErrorManager errors,
+        File file,
+        Token token
+    )
+        CompilerError error
+        CompilerErrorCodes codes
+        CompilerErrorType type
+        type:SetCurrentType(type:MISSING_MAIN)
+
+        error:SetCode(codes:COMPILER_BAD_STARTING_POINT)
+        error:SetCompilerErrorType(type)
+        error:SetFile(file)
+        error:SetLineNumber(token:startLine)
+        error:SetLineNumberEnd(token:endLine)
+        error:SetColumnNumber(token:startColumn)
+        error:SetColumnNumberEnd(token:endColumn)
+        error:SetIndex(token:startIndex)
+        error:SetIndexEnd(token:endIndex)
+        error:SetErrorMessage(
+            "La accion '" + token:value + "' parece ser la accion principal. Para iniciar el programa debe llamarse 'Main'."
+        )
+        errors:Add(error)
+    end
+
+    private action IsOneEditAway(text first, text second) returns boolean
+        if first = second
+            return false
+        end
+
+        integer firstSize = first:GetSize()
+        integer secondSize = second:GetSize()
+        integer difference = firstSize - secondSize
+        if difference > 1 or difference < -1
+            return false
+        end
+
+        if firstSize = secondSize
+            integer mismatches = 0
+            integer mismatchIndex = -1
+            integer i = 0
+            repeat while i < firstSize
+                if first:GetCharacter(i) not= second:GetCharacter(i)
+                    mismatches = mismatches + 1
+                    if mismatchIndex = -1
+                        mismatchIndex = i
+                    end
+                end
+                i = i + 1
+            end
+
+            if mismatches = 1
+                return true
+            end
+
+            if mismatches = 2 and mismatchIndex + 1 < firstSize
+                return first:GetCharacter(mismatchIndex) = second:GetCharacter(mismatchIndex + 1)
+                    and first:GetCharacter(mismatchIndex + 1) = second:GetCharacter(mismatchIndex)
+            end
+            return false
+        end
+
+        text shorter = first
+        text longer = second
+        if firstSize > secondSize
+            shorter = second
+            longer = first
+        end
+
+        integer shortIndex = 0
+        integer longIndex = 0
+        integer skipped = 0
+        repeat while shortIndex < shorter:GetSize() and longIndex < longer:GetSize()
+            if shorter:GetCharacter(shortIndex) = longer:GetCharacter(longIndex)
+                shortIndex = shortIndex + 1
+                longIndex = longIndex + 1
+            else
+                skipped = skipped + 1
+                longIndex = longIndex + 1
+                if skipped > 1
+                    return false
+                end
+            end
+        end
+        return true
+    end
+
+    private action AddKeywords
+        QuorumLexerConstants constants
+        keywords:Add(constants:OUTPUT_TEXT)
+        keywords:Add(constants:ON_TEXT)
+        keywords:Add(constants:CREATE_TEXT)
+        keywords:Add(constants:CONSTANT_TEXT)
+        keywords:Add(constants:ELSE_IF_TEXT)
+        keywords:Add(constants:ME_TEXT)
+        keywords:Add(constants:UNTIL_TEXT)
+        keywords:Add(constants:PUBLIC_TEXT)
+        keywords:Add(constants:PRIVATE_TEXT)
+        keywords:Add(constants:ALERT_TEXT)
+        keywords:Add(constants:DETECT_TEXT)
+        keywords:Add(constants:ALWAYS_TEXT)
+        keywords:Add(constants:CHECK_TEXT)
+        keywords:Add(constants:PARENT_TEXT)
+        keywords:Add(constants:BLUEPRINT_TEXT)
+        keywords:Add(constants:NATIVE_TEXT)
+        keywords:Add(constants:INHERITS_TEXT)
+        keywords:Add(constants:CAST_TEXT)
+        keywords:Add(constants:INPUT_TEXT)
+        keywords:Add(constants:SAY_TEXT)
+        keywords:Add(constants:NOW_TEXT)
+        keywords:Add(constants:WHILE_TEXT)
+        keywords:Add(constants:PACKAGE_NAME_TEXT)
+        keywords:Add(constants:TIMES_TEXT)
+        keywords:Add(constants:REPEAT_TEXT)
+        keywords:Add(constants:ELSE_TEXT)
+        keywords:Add(constants:RETURNS_TEXT)
+        keywords:Add(constants:RETURN_TEXT)
+        keywords:Add(constants:AND_TEXT)
+        keywords:Add(constants:OR_TEXT)
+        keywords:Add(constants:NULL_TEXT)
+        keywords:Add(constants:STATIC_TEXT)
+        keywords:Add(constants:ACTION_TEXT)
+        keywords:Add(constants:INTEGER_KEYWORD_TEXT)
+        keywords:Add(constants:NUMBER_KEYWORD_TEXT)
+        keywords:Add(constants:TEXT_TEXT)
+        keywords:Add(constants:BOOLEAN_KEYWORD_TEXT)
+        keywords:Add(constants:USE_TEXT)
+        keywords:Add(constants:NOT_TEXT)
+        keywords:Add(constants:MODULO_TEXT)
+        keywords:Add(constants:IF_TEXT)
+        keywords:Add(constants:END_TEXT)
+        keywords:Add(constants:CLASS_TEXT)
+        keywords:Add(constants:BOOLEAN_TRUE_TEXT)
+        keywords:Add(constants:BOOLEAN_FALSE_TEXT)
+    end
+end

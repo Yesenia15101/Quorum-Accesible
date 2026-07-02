@@ -1,0 +1,5 @@
+class Ejemplo
+    action Mai
+        outpu "Hola desde el editor accesible"
+    end
+end

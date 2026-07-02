@@ -1,0 +1,215 @@
+package Libraries.Language.Compile.Accessibility
+
+use Libraries.Language.Compile.Accessibility.AccessibleAnalysisResult
+use Libraries.Language.Compile.Accessibility.AccessibleSyntaxTreePrinter
+use Libraries.Language.Compile.Accessibility.AccessibleTokenDiagnostics
+use Libraries.Language.Compile.CompilerErrorManager
+use Libraries.Language.Compile.Context.StartContext
+use Libraries.Language.Compile.Parsing.QuorumLexer
+use Libraries.Language.Compile.Parsing.QuorumLexerConstants
+use Libraries.Language.Compile.Parsing.QuorumParser
+use Libraries.Language.Compile.Parsing.Token
+use Libraries.System.File
+
+class AccessibleAnalyzer
+    action Analyze(File file) returns AccessibleAnalysisResult
+        AccessibleAnalysisResult result
+        result:SetFile(file)
+
+        if file = undefined or not file:Exists()
+            result:SetFileExists(false)
+            text path = ""
+            if file not= undefined
+                path = file:GetAbsolutePath()
+            end
+            result:SetFileError("No encontre el archivo indicado. Revisa que la ruta exista y que el nombre termine en punto quorum. Ruta recibida: " + path)
+            return result
+        end
+
+        return Analyze(file:Read(), file)
+    end
+
+    action Analyze(text source, File file) returns AccessibleAnalysisResult
+        AccessibleAnalysisResult result
+        result:SetFile(file)
+
+        CompilerErrorManager errors
+        result:SetErrors(errors)
+
+        QuorumLexer lexer
+        lexer:SetFile(file)
+        lexer:SetCompilerErrorManager(errors)
+        lexer:Read(source)
+
+        result:SetTokenCount(lexer:GetSize())
+        result:SetTokens(GetTokensAsAccessibleText(lexer))
+        result:SetLexicalAnalysisComplete(true)
+
+        if not errors:IsCompilationErrorFree()
+            return result
+        end
+
+        result:SetSyntaxAnalysisAttempted(true)
+
+        QuorumParser parser
+        parser:SetCompilerErrorManager(errors)
+        parser:SetLexer(lexer)
+        StartContext start = parser:Start()
+
+        result:SetSyntaxTree(GetSyntaxTreeAsAccessibleText(start))
+
+        AccessibleTokenDiagnostics diagnostics
+        boolean hadSyntaxErrors = not errors:IsCompilationErrorFree()
+        integer firstSuggestionIndex = diagnostics:GetFirstKeywordSuggestionIndex(lexer)
+        if hadSyntaxErrors and firstSuggestionIndex >= 0
+            // Correct the misspelled keyword first. Parser errors after it are
+            // commonly consequences of the parser following the wrong rule.
+            errors:Empty()
+        end
+        if hadSyntaxErrors
+            diagnostics:AddKeywordSuggestions(lexer, errors, file)
+        end
+        diagnostics:AddMainActionSuggestion(lexer, errors, file)
+
+        if errors:IsCompilationErrorFree()
+            result:SetSyntaxAnalysisComplete(true)
+        end
+
+        return result
+    end
+
+    action GetSyntaxTreeAsAccessibleText(StartContext start) returns text
+        if start = undefined
+            return "No se pudo construir el nodo inicial del arbol."
+        end
+
+        AccessibleSyntaxTreePrinter printer
+        start:Traverse(printer)
+        return printer:GetTree()
+    end
+
+    action GetTokensAsAccessibleText(QuorumLexer lexer) returns text
+        text EOL = ""
+        EOL = EOL:GetCarriageReturn() + EOL:GetLineFeed()
+        text result = ""
+        integer i = 0
+        repeat while i < lexer:GetSize()
+            Token token = lexer:GetToken(i)
+            text value = GetTokenValueAsAccessibleText(token)
+            result = result + "Componente lexico: " + GetTokenCategoryName(token:category) + ". Lexema: " + value + "." + EOL
+            i = i + 1
+        end
+
+        if result = ""
+            result = "No se encontraron tokens visibles." + EOL
+        end
+        return result
+    end
+
+    action GetTokenValueAsAccessibleText(Token token) returns text
+        if token = undefined
+            return "sin texto visible"
+        end
+
+        QuorumLexerConstants constants
+        if token:category = constants:PERIOD return "punto" end
+        if token:category = constants:COMMA return "coma" end
+        if token:category = constants:COLON return "dos puntos" end
+        if token:category = constants:EQUALITY return "igual" end
+        if token:category = constants:GREATER return "mayor que" end
+        if token:category = constants:GREATER_EQUAL return "mayor o igual que" end
+        if token:category = constants:LESS return "menor que" end
+        if token:category = constants:LESS_EQUAL return "menor o igual que" end
+        if token:category = constants:NOT_EQUALS return "no igual" end
+        if token:category = constants:PLUS return "mas" end
+        if token:category = constants:MINUS return "menos" end
+        if token:category = constants:MULTIPLY return "multiplicacion" end
+        if token:category = constants:DIVIDE return "division" end
+        if token:category = constants:LEFT_PAREN return "parentesis izquierdo" end
+        if token:category = constants:RIGHT_PAREN return "parentesis derecho" end
+        if token:category = constants:LEFT_SQR_BRACE return "corchete izquierdo" end
+        if token:category = constants:RIGHT_SQR_BRACE return "corchete derecho" end
+
+        text value = token:value
+        if value = ""
+            value = "sin texto visible"
+        end
+        return value
+    end
+
+    action GetTokenCategoryName(integer category) returns text
+        QuorumLexerConstants constants
+
+        if category = constants:CLASS return "palabra clave class" end
+        if category = constants:ACTION return "palabra clave action" end
+        if category = constants:ON return "palabra clave on" end
+        if category = constants:END return "palabra clave end" end
+        if category = constants:OUTPUT return "palabra clave output" end
+        if category = constants:USE return "palabra clave use" end
+        if category = constants:PACKAGE_NAME return "palabra clave package" end
+        if category = constants:IF return "palabra clave if" end
+        if category = constants:ELSE_IF return "palabra clave elseif" end
+        if category = constants:ELSE return "palabra clave else" end
+        if category = constants:REPEAT return "palabra clave repeat" end
+        if category = constants:TIMES return "palabra clave times" end
+        if category = constants:UNTIL return "palabra clave until" end
+        if category = constants:WHILE return "palabra clave while" end
+        if category = constants:RETURN return "palabra clave return" end
+        if category = constants:RETURNS return "palabra clave returns" end
+        if category = constants:SAY return "palabra clave say" end
+        if category = constants:ME return "palabra clave me" end
+        if category = constants:PARENT return "palabra clave parent" end
+        if category = constants:CREATE return "palabra clave create" end
+        if category = constants:CONSTANT return "palabra clave constant" end
+        if category = constants:PUBLIC return "palabra clave public" end
+        if category = constants:PRIVATE return "palabra clave private" end
+        if category = constants:ALERT return "palabra clave alert" end
+        if category = constants:DETECT return "palabra clave detect" end
+        if category = constants:ALWAYS return "palabra clave always" end
+        if category = constants:CHECK return "palabra clave check" end
+        if category = constants:BLUEPRINT return "palabra clave blueprint" end
+        if category = constants:NATIVE return "palabra clave native" end
+        if category = constants:INHERITS return "palabra clave inherits" end
+        if category = constants:CAST return "palabra clave cast" end
+        if category = constants:INPUT return "palabra clave input" end
+        if category = constants:NOW return "palabra clave now" end
+        if category = constants:AND return "operador and" end
+        if category = constants:OR return "operador or" end
+        if category = constants:NOT return "operador not" end
+        if category = constants:NULL return "valor undefined" end
+        if category = constants:STATIC return "palabra clave static" end
+        if category = constants:INTEGER_KEYWORD return "tipo integer" end
+        if category = constants:NUMBER_KEYWORD return "tipo number" end
+        if category = constants:TEXT return "tipo text" end
+        if category = constants:BOOLEAN_KEYWORD return "tipo boolean" end
+        if category = constants:INT return "numero entero" end
+        if category = constants:DECIMAL return "numero decimal" end
+        if category = constants:STRING return "texto literal" end
+        if category = constants:BOOLEAN return "valor booleano" end
+        if category = constants:ID return "identificador" end
+        if category = constants:EQUALITY return "simbolo igual" end
+        if category = constants:GREATER return "operador mayor que" end
+        if category = constants:GREATER_EQUAL return "operador mayor o igual" end
+        if category = constants:LESS return "operador menor que" end
+        if category = constants:LESS_EQUAL return "operador menor o igual" end
+        if category = constants:NOT_EQUALS return "operador no igual" end
+        if category = constants:PLUS return "operador suma" end
+        if category = constants:MINUS return "operador resta" end
+        if category = constants:MULTIPLY return "operador multiplicacion" end
+        if category = constants:DIVIDE return "operador division" end
+        if category = constants:MODULO return "operador modulo" end
+        if category = constants:LEFT_PAREN return "parentesis izquierdo" end
+        if category = constants:RIGHT_PAREN return "parentesis derecho" end
+        if category = constants:LEFT_SQR_BRACE return "corchete izquierdo" end
+        if category = constants:RIGHT_SQR_BRACE return "corchete derecho" end
+        if category = constants:PERIOD return "simbolo punto" end
+        if category = constants:COMMA return "simbolo coma" end
+        if category = constants:COLON return "simbolo dos puntos" end
+        if category = constants:DOUBLE_QUOTE return "comilla doble" end
+        if category = constants:NEWLINE return "salto de linea" end
+        if category = constants:WS return "espacio en blanco" end
+        if category = constants:COMMENTS return "comentario" end
+
+        return "categoria " + category
+    end
+end

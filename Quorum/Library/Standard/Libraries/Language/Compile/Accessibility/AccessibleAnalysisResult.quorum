@@ -1,0 +1,118 @@
+package Libraries.Language.Compile.Accessibility
+
+use Libraries.Language.Compile.CompilerErrorManager
+use Libraries.System.File
+
+class AccessibleAnalysisResult
+    File file = undefined
+    CompilerErrorManager errors = undefined
+    text tokens = ""
+    text syntaxTree = ""
+    text fileError = ""
+    integer tokenCount = 0
+    boolean fileExists = true
+    boolean lexicalAnalysisComplete = false
+    boolean syntaxAnalysisAttempted = false
+    boolean syntaxAnalysisComplete = false
+
+    action GetFile returns File
+        return file
+    end
+
+    action SetFile(File file)
+        me:file = file
+    end
+
+    action GetErrors returns CompilerErrorManager
+        return errors
+    end
+
+    action SetErrors(CompilerErrorManager errors)
+        me:errors = errors
+    end
+
+    action GetTokens returns text
+        return tokens
+    end
+
+    action SetTokens(text tokens)
+        me:tokens = tokens
+    end
+
+    action GetSyntaxTree returns text
+        return syntaxTree
+    end
+
+    action SetSyntaxTree(text syntaxTree)
+        me:syntaxTree = syntaxTree
+    end
+
+    action GetFileError returns text
+        return fileError
+    end
+
+    action SetFileError(text fileError)
+        me:fileError = fileError
+    end
+
+    action GetTokenCount returns integer
+        return tokenCount
+    end
+
+    action SetTokenCount(integer tokenCount)
+        me:tokenCount = tokenCount
+    end
+
+    action FileExists returns boolean
+        return fileExists
+    end
+
+    action SetFileExists(boolean fileExists)
+        me:fileExists = fileExists
+    end
+
+    action IsLexicalAnalysisComplete returns boolean
+        return lexicalAnalysisComplete
+    end
+
+    action SetLexicalAnalysisComplete(boolean complete)
+        lexicalAnalysisComplete = complete
+    end
+
+    action WasSyntaxAnalysisAttempted returns boolean
+        return syntaxAnalysisAttempted
+    end
+
+    action SetSyntaxAnalysisAttempted(boolean attempted)
+        syntaxAnalysisAttempted = attempted
+    end
+
+    action IsSyntaxAnalysisComplete returns boolean
+        return syntaxAnalysisComplete
+    end
+
+    action SetSyntaxAnalysisComplete(boolean complete)
+        syntaxAnalysisComplete = complete
+    end
+
+    action HasLexicalErrors returns boolean
+        if errors = undefined
+            return false
+        end
+        return lexicalAnalysisComplete and not syntaxAnalysisAttempted and not errors:IsCompilationErrorFree()
+    end
+
+    action HasSyntaxErrors returns boolean
+        if errors = undefined
+            return false
+        end
+        return syntaxAnalysisAttempted and not errors:IsCompilationErrorFree()
+    end
+
+    action IsSuccessful returns boolean
+        if not fileExists or errors = undefined
+            return false
+        end
+        return lexicalAnalysisComplete and syntaxAnalysisComplete and errors:IsCompilationErrorFree()
+    end
+end

@@ -1,0 +1,5 @@
+clas Ejemplo
+    action Main
+        output "Hola desde el editor accesible"
+    end
+end

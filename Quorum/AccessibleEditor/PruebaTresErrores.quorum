@@ -1,0 +1,5 @@
+clas Ejemplo
+    action Mai
+        outpu "Hola"
+    end
+end

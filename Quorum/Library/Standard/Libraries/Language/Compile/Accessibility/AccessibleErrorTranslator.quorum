@@ -1,0 +1,167 @@
+package Libraries.Language.Compile.Accessibility
+
+use Libraries.Language.Compile.CompilerError
+
+class AccessibleErrorTranslator
+    action Translate(text message) returns text
+        return TranslateMessage(message)
+    end
+
+    action Translate(CompilerError error) returns text
+        if error = undefined
+            return ""
+        end
+
+        text line = "" + error:GetLineNumber()
+        text column = "" + error:GetColumnNumber()
+        return "En linea " + line + ", columna " + column + ", " + TranslateMessage(error:GetErrorMessage())
+    end
+
+    private action TranslateMessage(text message) returns text
+        text lower = message:ToLowerCase()
+
+        if lower:Contains("la palabra '") or lower:Contains("la accion '")
+            return message
+        end
+
+        if lower:Contains(";")
+            return "se encontro un punto y coma. Quorum no usa punto y coma al final de las instrucciones. Borra ese simbolo."
+        end
+
+        if lower:Contains("is not valid") or lower:Contains("invalid character")
+            text symbol = GetQuotedText(message)
+            if symbol = "@"
+                return "el simbolo arroba no pertenece al lenguaje Quorum. Borra ese simbolo o reemplazalo por una palabra o simbolo valido."
+            end
+            if symbol not= ""
+                return "el simbolo " + symbol + " no pertenece al lenguaje Quorum. Borra ese simbolo o reemplazalo por una palabra o simbolo valido."
+            end
+            return "hay un simbolo que no pertenece al lenguaje Quorum. Revisa el caracter indicado, borralo o reemplazalo por una palabra o simbolo valido."
+        end
+
+        if lower:Contains("unterminated") or lower:Contains("quote") or lower:Contains("string")
+            return "hay un texto entre comillas que parece incompleto. Revisa si falta cerrar una comilla doble antes del final de la linea o del archivo."
+        end
+
+        if lower:Contains("mismatched input")
+            return "hay una instruccion mal escrita o incompleta. Revisa si falta una palabra clave, una condicion o el cierre de un bloque."
+        end
+
+        if lower:Contains("classes must be completed") or lower:Contains("complete a class")
+            return "la clase debe terminar con la palabra end. Revisa si falta cerrar una accion antes de cerrar la clase."
+        end
+
+        if lower:Contains("actions must be completed") or lower:Contains("complete an action")
+            return "la accion debe terminar con la palabra end. Revisa si falta cerrar la accion antes de continuar."
+        end
+
+        if lower:Contains("missing") or lower:Contains("expected")
+            text expected = GetExpectedPart(message)
+            if expected not= ""
+                return "se esperaba " + expected + ". Revisa si falta escribir esa parte antes de continuar."
+            end
+            return "falta una parte obligatoria del codigo. Revisa si falta cerrar un bloque con end, una comilla o una expresion."
+        end
+
+        if lower:Contains("extraneous input")
+            return "hay una palabra o simbolo que Quorum no esperaba en esta parte del codigo. Intenta quitarlo o moverlo a otra parte de la instruccion."
+        end
+
+        if lower:Contains("no viable alternative")
+            return "Quorum no pudo entender esta estructura. Revisa si la instruccion esta incompleta o escrita con otro formato."
+        end
+
+        if lower:Contains("invalid expression")
+            return "hay una expresion incompleta o no valida. Revisa si despues del signo igual escribiste un valor, una variable o una llamada a una accion."
+        end
+
+        if lower:Contains("not a valid expression")
+            return "Quorum encontro algo que no puede usarse como expresion. Revisa si falta escribir el valor esperado antes de cerrar la instruccion."
+        end
+
+        if lower:Contains("the text ended") and lower:Contains("end of a class")
+            return "se esperaba un end para cerrar la clase antes de terminar el archivo."
+        end
+
+        if lower:Contains("the text ended") and lower:Contains("end of an action")
+            return "se esperaba un end para cerrar la accion antes de terminar el archivo."
+        end
+
+        if lower:Contains("the text ended")
+            return "el codigo termino antes de que Quorum pudiera cerrar una estructura. Revisa si falta completar una accion, una clase, una expresion o un end."
+        end
+
+        if lower:Contains("name starts with a letter") or lower:Contains("identifier")
+            return "hay un nombre escrito con formato no valido. En Quorum, los nombres deben empezar con una letra y pueden continuar con letras, numeros o guiones bajos."
+        end
+
+        if lower:Contains("could not locate the package named") or lower:Contains("cannot find any record")
+            return "Quorum encontro una referencia a una clase, paquete o biblioteca que no esta disponible. Revisa el nombre escrito y las instrucciones use."
+        end
+
+        if lower:Contains("could not locate a type named")
+            return "Quorum no encontro un tipo usado por el programa. Revisa si falta una instruccion use, si el nombre esta escrito igual que la clase, o si la biblioteca esta disponible."
+        end
+
+        if lower:Contains("cannot be used")
+            return "Quorum encontro una clase o recurso que no puede usar en este programa. Revisa si la biblioteca esta incluida correctamente."
+        end
+
+        if lower:Contains("undefined")
+            return "Hay un valor, variable o clase sin definir. Revisa si fue declarado antes de usarlo y si el nombre esta escrito igual."
+        end
+
+        if lower:Contains("type")
+            return "Hay un problema de tipos. Revisa si estas usando un valor del tipo correcto, por ejemplo texto, entero, numero o booleano."
+        end
+
+        return "Quorum encontro una estructura que no pudo interpretar. Revisa las palabras clave y los cierres end cercanos a esta posicion."
+    end
+
+    private action GetQuotedText(text message) returns text
+        integer first = message:IndexOf("'")
+        if first < 0
+            return ""
+        end
+
+        integer second = message:IndexOf("'", first + 1)
+        if second < 0
+            return ""
+        end
+
+        return message:GetSubtext(first + 1, second)
+    end
+
+    private action GetExpectedPart(text message) returns text
+        text lower = message:ToLowerCase()
+
+        if lower:Contains("end")
+            return "un end para cerrar el bloque"
+        end
+        if lower:Contains("right paren") or lower:Contains(")")
+            return "un parentesis derecho"
+        end
+        if lower:Contains("left paren") or lower:Contains("(")
+            return "un parentesis izquierdo"
+        end
+        if lower:Contains("colon") or lower:Contains(":")
+            return "dos puntos"
+        end
+        if lower:Contains("equals") or lower:Contains("=")
+            return "un signo igual"
+        end
+        if lower:Contains("comma") or lower:Contains(",")
+            return "una coma"
+        end
+        if lower:Contains("name") or lower:Contains("identifier")
+            return "un nombre"
+        end
+        if lower:Contains("expression")
+            return "una expresion"
+        end
+        if lower:Contains("type")
+            return "un tipo"
+        end
+        return ""
+    end
+end

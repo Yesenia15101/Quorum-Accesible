@@ -1,0 +1,6 @@
+class AccessibleSyntaxError
+    action Main
+        if true
+            output "hola"
+    end
+end

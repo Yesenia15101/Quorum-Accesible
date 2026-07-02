@@ -27,6 +27,9 @@ use Libraries.Network.NetworkExchange
 use Libraries.Network.WebServer
 use Libraries.Compute.Statistics.DataFrame
 use Libraries.Language.Compile.Translate.TranslateConstants
+use Libraries.Sound.Speech
+use Libraries.Language.Compile.Accessibility.AccessibleAnalyzer
+use Libraries.Language.Compile.Accessibility.AccessibleAnalysisResult
 
 class Main is NetworkExchangeListener
     public constant text NAME_FLAG = "-name"
@@ -42,6 +45,9 @@ class Main is NetworkExchangeListener
     public constant text REGENERATE_STANDARD_LIBRARY = "-setup"
     public constant text TEST_FLAG = "-test"
     public constant text HELP_FLAG = "-help"
+    public constant text ACCESSIBLE_ERRORS_FLAG = "-accessible-errors"
+    public constant text SPEAK_ERRORS_FLAG = "-speak-errors"
+    public constant text ACCESSIBLE_ANALYSIS_FLAG = "-accessible-analysis"
     public constant integer DEFAULT_PORT = 1269
     private boolean isWebSetup = false
     HashTable<text, Array<text>> flagValues
@@ -99,8 +105,7 @@ class Main is NetworkExchangeListener
         i = 0
         repeat fileNames:GetSize() times
             text fileName = fileNames:Get(i)
-            File file
-            file:SetPath(fileName)
+            File file = CreateFileFromConsolePath(fileName)
             files:Add(file)
             i = i + 1
         end
@@ -625,7 +630,7 @@ class Main is NetworkExchangeListener
         end
 
         if flagValues:HasKey(ERRORS_FLAG)
-            if flagValues:GetSize() = 1
+            if IsErrorsOnlyRequest()
                 Array<text> names = flagValues:GetValue(ERRORS_FLAG)
 
                 if names:IsEmpty()
@@ -637,7 +642,7 @@ class Main is NetworkExchangeListener
                 Compile(name, names, false, true)
                 return now
             else
-                output "I noticed a -errors flag was issued, but this flag can only be requested on its own, not with other flags."
+                output "I noticed a -errors flag was issued, but this flag can only be used with -accessible-errors or -speak-errors."
                 return now
             end
         end
@@ -666,6 +671,19 @@ class Main is NetworkExchangeListener
             end
 
             GenerateDocumentation(names)
+            return now
+        end
+
+        if flagValues:HasKey(ACCESSIBLE_ANALYSIS_FLAG)
+            Array<text> names = flagValues:GetValue(ACCESSIBLE_ANALYSIS_FLAG)
+
+            if names:IsEmpty()
+                output "I noticed you asked for an accessible analysis, but no source files were passed."
+                output GetHelpText()
+                return now
+            end
+
+            RunAccessibleAnalysis(names)
             return now
         end
 
@@ -786,8 +804,7 @@ class Main is NetworkExchangeListener
         i = 0
         repeat fileNames:GetSize() times
             text fileName = fileNames:Get(i)
-            File file
-            file:SetPath(fileName)
+            File file = CreateFileFromConsolePath(fileName)
             files:Add(file)
             i = i + 1
         end
@@ -857,11 +874,175 @@ class Main is NetworkExchangeListener
             output "Build Successful"
         else
             if errorsOnly
-                output result:compilerErrorManager:GetCompilerErrorsAsJSON(compiler:GetVersion())
+                if ShouldUseAccessibleErrors()
+                    output result:compilerErrorManager:GetCompilerErrorsAsAccessibleJSON(compiler:GetVersion())
+                else
+                    output result:compilerErrorManager:GetCompilerErrorsAsJSON(compiler:GetVersion())
+                end
             else
-                output result:compilerErrorManager:GetCompilerErrorsAsText()
+                if ShouldUseAccessibleErrors()
+                    output result:compilerErrorManager:GetCompilerErrorsAsAccessibleText()
+                else
+                    output result:compilerErrorManager:GetCompilerErrorsAsText()
+                end
+            end
+
+            if ShouldSpeakErrors()
+                SpeakFirstCompilerError(result:compilerErrorManager)
             end
         end
+    end
+
+    private action RunAccessibleAnalysis(Array<text> fileNames)
+        i = 0
+        repeat fileNames:GetSize() times
+            text fileName = fileNames:Get(i)
+            File file = CreateFileFromConsolePath(fileName)
+            AnalyzeFileForAccessibility(file)
+            i = i + 1
+        end
+    end
+
+    private action AnalyzeFileForAccessibility(File file)
+        output "Analisis accesible de Quorum"
+        output "Archivo: " + file:GetAbsolutePath()
+        output ""
+
+        AccessibleAnalyzer analyzer
+        AccessibleAnalysisResult result = analyzer:Analyze(file)
+
+        if not result:FileExists()
+            output result:GetFileError()
+            if ShouldSpeakErrors()
+                SpeakAccessibleText(result:GetFileError())
+            end
+            return now
+        end
+
+        CompilerErrorManager errors = result:GetErrors()
+
+        output "Etapa 1: analisis lexico"
+        output "Tokens encontrados: " + result:GetTokenCount()
+        output result:GetTokens()
+
+        if result:HasLexicalErrors()
+            output "Se encontraron errores lexicos. El analisis sintactico y el arbol no se ejecutaran hasta corregirlos."
+            output errors:GetCompilerErrorsAsAccessibleText()
+            if ShouldSpeakErrors()
+                SpeakFirstCompilerError(errors)
+            end
+            return now
+        else
+            output "Analisis lexico correcto. No se encontraron errores en los caracteres o tokens."
+        end
+
+        output ""
+        output "Etapa 2: analisis sintactico"
+        output "Arbol sintactico:"
+        output result:GetSyntaxTree()
+
+        if result:HasSyntaxErrors()
+            output "Se encontraron errores durante el analisis. El arbol sintactico puede estar incompleto."
+            output errors:GetCompilerErrorsAsAccessibleText()
+            if ShouldSpeakErrors()
+                SpeakFirstCompilerError(errors)
+            end
+            return now
+        end
+
+        output "Analisis sintactico correcto."
+        output "Codigo correcto en las etapas lexica y sintactica."
+    end
+
+    private action CreateFileFromConsolePath(text fileName) returns File
+        File file
+        if IsAbsoluteConsolePath(fileName)
+            file:SetAbsolutePath(fileName)
+        else
+            file:SetPath(fileName)
+        end
+        return file
+    end
+
+    private action IsAbsoluteConsolePath(text fileName) returns boolean
+        if fileName = undefined
+            return false
+        end
+
+        if fileName:GetSize() > 2 and fileName:GetSubtext(1, 2) = ":"
+            return true
+        end
+
+        if fileName:GetSize() > 0 and fileName:GetSubtext(0, 1) = "/"
+            return true
+        end
+
+        return false
+    end
+
+    private action IsErrorsOnlyRequest returns boolean
+        integer allowedFlags = 1
+        if flagValues:HasKey(ACCESSIBLE_ERRORS_FLAG)
+            allowedFlags = allowedFlags + 1
+        end
+        if flagValues:HasKey(SPEAK_ERRORS_FLAG)
+            allowedFlags = allowedFlags + 1
+        end
+
+        return flagValues:GetSize() = allowedFlags
+    end
+
+    private action ShouldUseAccessibleErrors returns boolean
+        if flagValues:HasKey(ACCESSIBLE_ERRORS_FLAG)
+            return true
+        end
+
+        if flagValues:HasKey(SPEAK_ERRORS_FLAG)
+            return true
+        end
+
+        return false
+    end
+
+    private action ShouldSpeakErrors returns boolean
+        return flagValues:HasKey(SPEAK_ERRORS_FLAG)
+    end
+
+    private action SpeakFirstCompilerError(CompilerErrorManager manager)
+        if manager = undefined
+            return now
+        end
+
+        text message = manager:GetFirstAccessibleErrorAsSpeechText()
+        if message = ""
+            return now
+        end
+
+        Speech speech
+        if speech:CanSetVolume()
+            speech:SetVolume(1.0)
+        end
+        if speech:CanSetSpeed()
+            speech:SetSpeed(0.45)
+        end
+        output "Salida de voz: " + message
+        speech:Say(message, true)
+    end
+
+    private action SpeakAccessibleText(text message)
+        if message = undefined or message = ""
+            return now
+        end
+
+        Speech speech
+        if speech:CanSetVolume()
+            speech:SetVolume(1.0)
+        end
+        if speech:CanSetSpeed()
+            speech:SetSpeed(0.45)
+        end
+        output "Salida de voz: " + message
+        speech:Say(message, true)
     end
 
     private action RunTestSuite
@@ -903,6 +1084,9 @@ Valid Quorum Commands include:
     -library If a file path is passed to this flag, we can tell Quorum we have placed its standard library in a different folder.
     -server This flag tells Quorum to start itself as a web server on a particular port. If no parameter is specified, the port 1269 is used.
     -setup If a file path is passed to this flag, it tells Quorum to recompile its standard library. Generally, unless you have modified the standard library, this flag should not be used.
+    -accessible-errors This flag tells Quorum to explain compiler errors with friendlier, screen-reader-oriented language.
+    -speak-errors This flag tells Quorum to read the first accessible compiler error using the speech system.
+    -accessible-analysis This flag prints lexical tokens, stops on lexical errors, then prints a syntax tree summary if parsing succeeds.
     -help This flag tells Quorum to output this help screen. 
 
 Examples:
@@ -918,6 +1102,16 @@ Compile two files, Hello.quorum and Goodbye.quorum
 
 Compile Hello.quorum and output the errors to JavaScriptObjectNotation (JSON) format.
         java -jar Quorum.jar -errors Hello.quorum
+
+Compile Hello.quorum and explain compiler errors in accessible language.
+        java -jar Quorum.jar -compile Hello.quorum -accessible-errors
+
+Compile Hello.quorum and speak the first accessible compiler error.
+        java -jar Quorum.jar -compile Hello.quorum -speak-errors
+
+Analyze Hello.quorum in accessible compiler stages.
+        java -jar Quorum.jar -accessible-analysis Hello.quorum
+        java -jar Quorum.jar -accessible-analysis Hello.quorum -speak-errors
 
 Start Quorum as a server, accepting requests to compile to JavaScript on port 1269
         java -jar Quorum.jar -server 1269

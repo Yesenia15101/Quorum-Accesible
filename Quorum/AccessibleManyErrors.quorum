@@ -1,0 +1,19 @@
+class AccessibleManyErrors
+    action Main
+        integer edad = 20
+        text nombre = "Ana"
+
+        output "Inicio del programa"
+        output @
+
+        if edad > 18
+            output "Mayor de edad"
+        end
+
+        output #
+
+        repeat 3 times
+            output nombre
+        end
+    end
+end

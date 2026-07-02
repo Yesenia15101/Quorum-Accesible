@@ -1,0 +1,5 @@
+class AccessibleLexError
+    action Main
+        output @
+    end
+end

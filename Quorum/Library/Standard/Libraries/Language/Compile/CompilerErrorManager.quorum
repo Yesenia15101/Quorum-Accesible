@@ -12,7 +12,9 @@ use Libraries.Compute.Statistics.DataFrame
 use Libraries.Compute.Statistics.Columns.TextColumn
 use Libraries.Compute.Statistics.Columns.IntegerColumn
 use Libraries.Containers.Array
+use Libraries.Language.Compile.Accessibility.AccessibleErrorTranslator
 use Libraries.Compute.Statistics.DataFrameColumn
+
 
 class CompilerErrorManager
     integer numberOfErrors = 0
@@ -273,6 +275,40 @@ class CompilerErrorManager
         return total:ToText()
     end
 
+    action GetCompilerErrorsAsAccessibleJSON(text version) returns text
+        JavaScriptObjectNotation total
+
+        JavaScriptObjectNotation compiler
+        compiler:Add("Name", "Quorum")
+        compiler:Add("Version", version)
+        total:Add("Compiler", compiler)
+
+        total:Add("Intro", "El programa no compilo. Prepare una lista de errores con mensajes mas faciles de entender.")
+        JavaScriptObjectNotation jsonErrors
+        jsonErrors:SetArray()
+
+        Iterator<CompilerError> errors = GetIterator()
+        repeat while errors:HasNext()
+            CompilerError error = errors:Next()
+            CompilerErrorType type = error:GetCompilerErrorType()
+            text t = error:GetDisplayName()
+
+            JavaScriptObjectNotation jsonError
+            jsonError:Add("Display", FormatJSON(t))
+            jsonError:Add("Accessible Display", FormatJSON(GetAccessibleDisplayName(error)))
+            jsonError:Add("Type", type:GetCurrentType())
+            jsonError:Add("Type Display", FormatJSON(type:GetMessage()))
+            jsonError:Add("Message", FormatJSON(error:GetErrorMessage()))
+            jsonError:Add("Accessible Message", FormatJSON(GetAccessibleMessage(error)))
+            jsonError:Add("Line", error:GetLineNumber())
+            jsonError:Add("Column", error:GetColumnNumber())
+            jsonError:Add("Key", error:GetStaticKey())
+            jsonErrors:Add(jsonError)
+        end
+        total:Add("Errors", jsonErrors)
+        return total:ToText()
+    end
+
     action FormatJSON(text value) returns text
         text sq = "'"
         text dq = sq:GetDoubleQuote()
@@ -296,6 +332,19 @@ class CompilerErrorManager
         return result
     end
 
+    action GetCompilerErrorsAsAccessibleText returns text
+        text EOL = ""
+        EOL = EOL:GetCarriageReturn() + EOL:GetLineFeed()
+        text result =  "El programa no compilo. Prepare una lista de errores con mensajes mas faciles de entender:" + EOL
+        Iterator<CompilerError> errors = GetIterator()
+        repeat while errors:HasNext()
+            CompilerError error = errors:Next()
+            text t = GetAccessibleDisplayName(error)
+            result = result + EOL + t
+        end
+        return result
+    end
+
     action GetFirstMessageAsText returns text
         text result =  ""
         Iterator<CompilerError> errors = GetIterator()
@@ -306,6 +355,38 @@ class CompilerErrorManager
             return result
         end
         return result
+    end
+
+    action GetFirstAccessibleErrorAsSpeechText returns text
+        Iterator<CompilerError> errors = GetIterator()
+        repeat while errors:HasNext()
+            CompilerError error = errors:Next()
+            return GetAccessibleMessage(error)
+        end
+        return ""
+    end
+
+    action GetAccessibleMessage(CompilerError error) returns text
+        if error = undefined
+            return ""
+        end
+
+        AccessibleErrorTranslator translator
+        return translator:Translate(error)
+    end
+
+    action GetAccessibleDisplayName(CompilerError error) returns text
+        if error = undefined
+            return ""
+        end
+
+        File file = error:GetFile()
+        text path = ""
+
+        if file not= undefined
+            path = file:GetAbsolutePath()
+        end
+        return path + ": " + GetAccessibleMessage(error)
     end
 
     action GetCompilerErrorsAsHTML returns text
@@ -319,6 +400,23 @@ class CompilerErrorManager
         repeat while errors:HasNext()
             CompilerError error = errors:Next()
             text t = error:GetShortDisplayName()
+            list:AddListItem(t)
+        end
+        division:Add(list)
+        return division:Generate()
+    end
+
+    action GetCompilerErrorsAsAccessibleHTML returns text
+        text EOL = ""
+        EOL = EOL:GetCarriageReturn() + EOL:GetLineFeed()
+        Iterator<CompilerError> errors = GetIterator()
+        Division division
+        division:SetClassAttribute("compilerErrorList")
+        division:AddParagraph("No pude compilar el programa. Estos son los errores explicados:")
+        OrderedList list
+        repeat while errors:HasNext()
+            CompilerError error = errors:Next()
+            text t = GetAccessibleMessage(error)
             list:AddListItem(t)
         end
         division:Add(list)
