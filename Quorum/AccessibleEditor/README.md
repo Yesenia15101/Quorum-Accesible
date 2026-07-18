@@ -8,8 +8,28 @@ de Quorum.
 Desde PowerShell:
 
 ```powershell
-cd C:\Quorum\quorum-language-limpio\Quorum\AccessibleEditor
+cd ruta\del\repositorio\Quorum\AccessibleEditor
 .\run.bat
+```
+
+El script intenta usar Java en este orden:
+
+1. Variable `QUORUM_JAVA`, si existe.
+2. Variable `JAVA_HOME`, si existe.
+3. Java incluido en Quorum Studio, si esta instalado.
+4. Comando `java` del `PATH`.
+
+Para compilar la interfaz se puede usar:
+
+```powershell
+.\build.bat
+```
+
+Si la compilacion de programas Quorum necesita ASM y no esta instalado en la
+ruta de Quorum Studio, definir:
+
+```powershell
+$env:QUORUM_ASM_JAR = "ruta\al\asm-all-5.2.jar"
 ```
 
 ## Atajos
@@ -41,6 +61,5 @@ exacta. Al escribir se reemplaza solamente esa palabra. `F12` realiza ese
 reemplazo automaticamente cuando el mensaje contiene una sugerencia.
 
 La pestana `Salida` muestra el resultado de la compilacion y la ejecucion. El
-editor incluye automaticamente ASM y copia las librerias necesarias al
-directorio `Run` del programa. `F8` anuncia por voz el resultado y `F11` permite
-escucharlo nuevamente.
+editor copia las librerias necesarias al directorio `Run` del programa. `F8`
+anuncia por voz el resultado y `F11` permite escucharlo nuevamente.

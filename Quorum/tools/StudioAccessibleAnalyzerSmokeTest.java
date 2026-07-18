@@ -8,7 +8,10 @@ public class StudioAccessibleAnalyzerSmokeTest {
             "end\n";
 
         quorum.Libraries.System.File file = new quorum.Libraries.System.File();
-        file.SetAbsolutePath("C:\\Quorum\\quorum-language-limpio\\Quorum\\StudioExample.quorum");
+        java.io.File sourceFile = args.length > 0
+            ? new java.io.File(args[0])
+            : new java.io.File(System.getProperty("user.dir"), "StudioExample.quorum");
+        file.SetAbsolutePath(sourceFile.getAbsolutePath());
 
         quorum.Libraries.Language.Compile.Accessibility.AccessibleAnalyzer analyzer =
             new quorum.Libraries.Language.Compile.Accessibility.AccessibleAnalyzer();

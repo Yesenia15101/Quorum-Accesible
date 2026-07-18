@@ -1,5 +1,10 @@
 public class CompileMainWithPrecompute {
     public static void main(String[] args) {
+        java.io.File quorumRoot = new java.io.File(System.getProperty("user.dir"));
+        java.io.File libraryRoot = new java.io.File(quorumRoot, "Library");
+        java.io.File sourceRoot = new java.io.File(quorumRoot, "SourceCode");
+        java.io.File mainSource = new java.io.File(sourceRoot, "Main.quorum");
+
         quorum.Libraries.Language.Compile.Compiler compiler =
             new quorum.Libraries.Language.Compile.Compiler();
         compiler.SetName("Quorum");
@@ -18,7 +23,7 @@ public class CompileMainWithPrecompute {
         library.SetOutputFolder(outputLocation);
 
         quorum.Libraries.System.File standardLibraryFolder = new quorum.Libraries.System.File();
-        standardLibraryFolder.SetWorkingDirectory("C:\\Quorum\\quorum-language-limpio\\Quorum\\Library");
+        standardLibraryFolder.SetWorkingDirectory(libraryRoot.getAbsolutePath());
         standardLibraryFolder.SetPath("Standard");
         compiler.SetStandardLibraryFolder(standardLibraryFolder);
         library.SetLocation(standardLibraryFolder);
@@ -31,9 +36,8 @@ public class CompileMainWithPrecompute {
         }
 
         quorum.Libraries.Containers.Array files = new quorum.Libraries.Containers.Array();
-        quorum.Libraries.System.File main = addSourceFile(files,
-            "C:\\Quorum\\quorum-language-limpio\\Quorum\\SourceCode\\Main.quorum");
-        addSourceTree(files, new java.io.File("C:\\Quorum\\quorum-language-limpio\\Quorum\\SourceCode"), main.GetAbsolutePath());
+        quorum.Libraries.System.File main = addSourceFile(files, mainSource.getAbsolutePath());
+        addSourceTree(files, sourceRoot, main.GetAbsolutePath());
 
         quorum.Libraries.Language.Compile.CompilerRequest request =
             new quorum.Libraries.Language.Compile.CompilerRequest();

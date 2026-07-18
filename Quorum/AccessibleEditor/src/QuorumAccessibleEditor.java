@@ -44,8 +44,7 @@ import quorum.Libraries.Language.Compile.CompilerErrorManager_;
 import quorum.Libraries.Sound.Speech;
 
 public class QuorumAccessibleEditor extends JFrame {
-    private static final String JAVA_EXE =
-        "C:\\Program Files\\QuorumStudio\\Java\\jdk\\bin\\java.exe";
+    private static final String JAVA_EXE = resolveJavaExecutable();
     private static final String COMPILER_MAIN =
         "quorum.Libraries.Language.Compile.Main";
     private final JTextArea editor = new JTextArea();
@@ -700,14 +699,8 @@ public class QuorumAccessibleEditor extends JFrame {
     }
 
     private List<String> createCompileCommand(String programName) {
-        File quorumFolder = new File(System.getProperty("user.dir")).getParentFile();
-        String classpath = String.join(
-            File.pathSeparator,
-            new File(quorumFolder, "Run\\Quorum.jar").getAbsolutePath(),
-            new File(quorumFolder, "Run\\QuorumStandardLibrary.jar").getAbsolutePath(),
-            new File(quorumFolder, "Run\\QuorumStandardPlugins.jar").getAbsolutePath(),
-            "C:\\Program Files\\QuorumStudio\\libraries\\asm-all-5.2.jar"
-        );
+        File quorumFolder = getQuorumFolder();
+        String classpath = createCompilerClasspath(quorumFolder);
 
         return List.of(
             JAVA_EXE,
@@ -726,15 +719,15 @@ public class QuorumAccessibleEditor extends JFrame {
 
     private void installRuntimeDependencies(File runFolder) {
         try {
-            File quorumFolder = new File(System.getProperty("user.dir")).getParentFile();
+            File quorumFolder = getQuorumFolder();
             Files.createDirectories(runFolder.toPath());
             Files.copy(
-                new File(quorumFolder, "Run\\QuorumStandardLibrary.jar").toPath(),
+                new File(new File(quorumFolder, "Run"), "QuorumStandardLibrary.jar").toPath(),
                 new File(runFolder, "QuorumStandardLibrary.jar").toPath(),
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING
             );
             Files.copy(
-                new File(quorumFolder, "Run\\QuorumStandardPlugins.jar").toPath(),
+                new File(new File(quorumFolder, "Run"), "QuorumStandardPlugins.jar").toPath(),
                 new File(runFolder, "QuorumStandardPlugins.jar").toPath(),
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING
             );
@@ -744,6 +737,85 @@ public class QuorumAccessibleEditor extends JFrame {
                 error.getMessage() + System.lineSeparator()
             );
         }
+    }
+
+    private static String resolveJavaExecutable() {
+        String configured = System.getenv("QUORUM_JAVA");
+        if (configured != null && !configured.isBlank()) {
+            return configured;
+        }
+
+        String javaHome = System.getenv("JAVA_HOME");
+        if (javaHome != null && !javaHome.isBlank()) {
+            File executable = new File(
+                new File(javaHome, "bin"),
+                isWindows() ? "java.exe" : "java"
+            );
+            if (executable.exists()) {
+                return executable.getAbsolutePath();
+            }
+        }
+
+        File studioJava = new File(
+            "C:\\Program Files\\QuorumStudio\\Java\\jdk\\bin\\java.exe"
+        );
+        if (studioJava.exists()) {
+            return studioJava.getAbsolutePath();
+        }
+
+        return "java";
+    }
+
+    private static File getQuorumFolder() {
+        return new File(System.getProperty("user.dir")).getParentFile();
+    }
+
+    private static String createCompilerClasspath(File quorumFolder) {
+        List<String> entries = new ArrayList<>();
+        File runFolder = new File(quorumFolder, "Run");
+        entries.add(new File(runFolder, "Quorum.jar").getAbsolutePath());
+        entries.add(new File(runFolder, "QuorumStandardLibrary.jar").getAbsolutePath());
+        entries.add(new File(runFolder, "QuorumStandardPlugins.jar").getAbsolutePath());
+
+        File asm = findAsmJar(quorumFolder);
+        if (asm != null) {
+            entries.add(asm.getAbsolutePath());
+        }
+
+        return String.join(File.pathSeparator, entries);
+    }
+
+    private static File findAsmJar(File quorumFolder) {
+        String configured = System.getenv("QUORUM_ASM_JAR");
+        if (configured != null && !configured.isBlank()) {
+            File file = new File(configured);
+            if (file.exists()) {
+                return file;
+            }
+        }
+
+        File repoRoot = quorumFolder.getParentFile();
+        File repoDependency = new File(
+            repoRoot,
+            "QuorumTomcat" + File.separator + "dependencies" +
+            File.separator + "libraries" + File.separator + "asm-all-5.2.jar"
+        );
+        if (repoDependency.exists()) {
+            return repoDependency;
+        }
+
+        File studioDependency = new File(
+            "C:\\Program Files\\QuorumStudio\\libraries\\asm-all-5.2.jar"
+        );
+        if (studioDependency.exists()) {
+            return studioDependency;
+        }
+
+        return null;
+    }
+
+    private static boolean isWindows() {
+        return System.getProperty("os.name").toLowerCase().contains("win");
     }
 
     private void runProcess(
