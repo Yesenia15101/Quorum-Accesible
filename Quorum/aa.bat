@@ -12,7 +12,7 @@ if not "%QUORUM_ASM_JAR%"=="" if exist "%QUORUM_ASM_JAR%" set "ASM_JAR=%QUORUM_A
 if "%ASM_JAR%"=="" if exist "..\QuorumTomcat\dependencies\libraries\asm-all-5.2.jar" set "ASM_JAR=..\QuorumTomcat\dependencies\libraries\asm-all-5.2.jar"
 if "%ASM_JAR%"=="" if exist "C:\Program Files\QuorumStudio\libraries\asm-all-5.2.jar" set "ASM_JAR=C:\Program Files\QuorumStudio\libraries\asm-all-5.2.jar"
 
-set "CP=Run\Quorum.jar;Run\QuorumStandardLibrary.jar;Run\QuorumStandardPlugins.jar"
+set "CP=Run\Quorum.jar;Run\QuorumStandardLibrary.jar;Run\QuorumStandardPlugins.jar;..\QuorumTomcat\dependencies\lib\antlr-3.1.3.jar"
 if not "%ASM_JAR%"=="" set "CP=%CP%;%ASM_JAR%"
 
 "%JAVA_EXE%" -cp "%CP%" quorum.Libraries.Language.Compile.Main -accessible-analysis %*
